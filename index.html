@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>พรานหิมพานต์</title>
+<meta name="claude:search" content="A 3D monster-hunting action game in Thai, played in the browser with keyboard and mouse or touch. Players start in a walkable Thai village lobby with a quest board, a blacksmith, a kitchen and a storehouse. Every hunt lands on a new random 20,000-unit island with several biomes, where the player follows footprints to four giant beasts of Thai mythology, rides a dragon-horse, breaks parts, carves materials and forges gear. Ink-outlined look in Thai mural colours with physically based light, god rays, glowing plants and a day and night cycle. Similar in genre to Monster Hunter; also called a boss hunter or hunting action RPG.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;600;700&family=Chonburi&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="ภาพเกม 3 มิติ"></canvas>
+<div id="nums" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<main id="title">
+  <h1>พรานหิมพานต์</h1>
+  <p id="load">กำลังโหลดป่าหิมพานต์ <span id="pct">0%</span></p>
+  <div id="titleBtns" hidden><button id="go" class="gold big">เข้าหมู่บ้านพราน</button><button id="howto" class="plain">วิธีเล่น</button><claude-share></claude-share></div>
+</main>
+
+<section id="hub" hidden aria-label="หมู่บ้านพราน">
+  <nav id="tabs" role="tablist"></nav>
+  <div id="page"></div>
+  <footer id="depart"></footer>
+</section>
+
+<section id="hud" hidden aria-label="สถานะการล่า">
+  <div id="me">
+    <div class="bar hp"><i class="red"></i><i class="fill"></i></div>
+    <div class="bar sta"><i class="fill"></i></div>
+    <div id="sub"><span id="sharp"></span><div class="bar spi"><i class="fill"></i><u></u></div><span id="tod"></span></div>
+  </div>
+  <div id="mid"><canvas id="compass" aria-hidden="true"></canvas><div id="foe" hidden><b></b><em></em><div class="bar foe"><i class="fill"></i></div></div></div>
+  <div id="clock"><span id="carts"></span><time></time><button id="pauseBtn" data-act="pause" aria-label="หยุดเกม"></button></div>
+  <div id="tools"></div>
+  <div id="center">
+    <div id="feed"><div id="notes" aria-live="polite"></div><p id="hint"></p><div id="loot"></div></div>
+    <button id="prompt" data-act="interact" hidden></button>
+  </div>
+  <div id="aim" hidden></div>
+  <div id="items"></div>
+  <div id="joy"><i></i></div>
+  <div id="pads"></div>
+</section>
+
+<div id="tags" hidden aria-hidden="true"></div>
+<div id="shout" aria-live="polite"></div>
+<div id="banner" hidden><h2></h2><p></p></div>
+<div id="fade"></div>
+<div id="map" hidden role="dialog" aria-modal="true" aria-label="แผนที่เกาะ"></div>
+<div id="loading" hidden><h2></h2><div class="bar"><i class="fill"></i></div></div>
+<div id="modal" hidden role="dialog" aria-modal="true"><div id="sheet"></div></div>
+
+<script>
+{
+  // โหลดไฟล์ทีละตัวตามลำดับ แล้วบอกความคืบหน้าจริง
+  const files = ['vendor/three.min.js', ...['util', 'noise', 'pbr', 'rig', 'beasts', 'beasts2', 'hunter', 'data', 'audio', 'fx', 'island', 'sky', 'terrain', 'trees', 'tracks', 'town', 'world', 'post', 'hazards', 'monster', 'player', 'input', 'ui', 'main'].map(f => `js/${f}.js`)];
+  const pct = document.getElementById('pct'), load = document.getElementById('load');
+  const next = i => {
+    pct.textContent = Math.round(i / files.length * 100) + '%';
+    if (i === files.length) {
+      const start = d => boot(d);
+      const hot = window.claude && window.claude.hot;
+      return hot && hot.ready ? hot.ready(start) : start(hot && hot.data || {});
+    }
+    const s = document.createElement('script');
+    s.src = files[i]; s.onload = () => next(i + 1);
+    s.onerror = () => { load.textContent = 'โหลดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง'; };
+    document.body.append(s);
+  };
+  next(0);
+}
+</script>
+</body>
+</html>
