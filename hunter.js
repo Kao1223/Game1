@@ -9,6 +9,74 @@ const HUNTER_LOOK = [
 ];
 const SKIN = '#c98a5e', HAIR = '#1b1216';
 
+
+// ── GLB player rig retarget + procedural game animation ──
+let _hunterGLBPromise = null;
+function attachRiggedHunter(R) {
+  if (!window.THREE || !THREE.GLTFLoader) {
+    console.error('GLTFLoader missing; new player model cannot be displayed.');
+    return;
+  }
+  if (!_hunterGLBPromise) {
+    _hunterGLBPromise = new Promise((resolve, reject) => {
+      new THREE.GLTFLoader().load('white_mesh_rigged.glb', resolve, undefined, reject);
+    });
+  }
+  _hunterGLBPromise.then(gltf => {
+    const model = gltf.scene;
+    model.name = 'RiggedPlayerModel';
+    model.position.set(0, 1.0, 0);
+    model.scale.setScalar(1);
+    model.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+    });
+    const bones = {};
+    model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    const required = ['Hips','Spine','Chest','Head','L_Shoulder','L_Elbow','L_Wrist','R_Shoulder','R_Elbow','R_Wrist','L_Hip','L_Knee','L_Ankle','R_Hip','R_Knee','R_Ankle'];
+    const missing = required.filter(n => !bones[n]);
+    if (missing.length) throw new Error('GLB skeleton missing bones: ' + missing.join(', '));
+    R.externalBones = bones;
+    R.externalModel = model;
+    R.group.add(model);
+    // Hide the old procedural body only after the GLB has loaded and its skeleton is verified.
+    R.meshes.forEach(m => { m.visible = false; });
+    const rest = {};
+    Object.keys(bones).forEach(n => rest[n] = bones[n].quaternion.clone());
+    const q = new THREE.Quaternion();
+    const apply = (dst, src, weight = 1) => {
+      if (!bones[dst] || !R.b[src]) return;
+      q.copy(rest[dst]).multiply(R.b[src].quaternion);
+      bones[dst].quaternion.copy(rest[dst]).slerp(q, weight);
+    };
+    R.syncExternalPose = () => {
+      const b = R.b, e = R.externalBones;
+      if (!e) return;
+      // Keep imported hips rest position and apply game locomotion offsets.
+      if (e.Hips) {
+        e.Hips.position.y += (b.hips.position.y - b.hips.userData.rest.y) * 0.0;
+        apply('Hips','hips');
+      }
+      apply('Spine','torso',0.55); apply('Chest','torso',0.45); apply('Head','head');
+      apply('L_Shoulder','armR'); apply('L_Elbow','foreR'); apply('L_Wrist','handR');
+      apply('R_Shoulder','armL'); apply('R_Elbow','foreL'); apply('R_Wrist','handL');
+      apply('L_Hip','legR'); apply('L_Knee','shinR'); apply('L_Ankle','footR');
+      apply('R_Hip','legL'); apply('R_Knee','shinL'); apply('R_Ankle','footL');
+    };
+    R.syncExternalPose();
+    // Attach weapon meshes to the new hand bones while preserving their world transforms.
+    const attach = (source, targetName) => {
+      const target = bones[targetName];
+      if (!source || !target) return;
+      [...source.children].filter(o => !o.isBone && !o.isSkinnedMesh).forEach(o => target.attach(o));
+    };
+    attach(R.b.handR,'L_Wrist'); attach(R.b.handL,'R_Wrist'); attach(R.b.back,'Chest');
+    console.info('Rigged player model loaded; game pose clips are now driving the GLB skeleton.');
+  }).catch(err => {
+    console.error('Could not load rigged player model:', err);
+    R.meshes.forEach(m => { m.visible = true; });
+  });
+}
+
 function buildHunter(tier, L = HUNTER_LOOK[tier]) {
   const R = new Rig(), SK = L.skin || SKIN, HR = L.hair || HAIR, hot = L.style === 'kala' ? 0.8 : 0;
   // วัสดุของชุดแต่ละแบบ: หนังพราน, หนังขนคชสีห์, เกล็ดเหรา, เกราะขนหัสดี, เกราะเหล็กดำกาฬสีหะ
@@ -91,6 +159,7 @@ function buildHunter(tier, L = HUNTER_LOOK[tier]) {
   }
   R.build({ outline: 0.011, nmap: 2 });
   R.u.uRim.value = 0.45;
+  attachRiggedHunter(R);
   return R;
 }
 
@@ -182,6 +251,7 @@ function poseHunter(R, p) {
   b.legL.rotation.set(g('mx'), 0, g('mz'), 'YXZ'); b.shinL.rotation.x = Math.max(0, g('nx'));
   b.footR.rotation.x = -(g('lx') + Math.max(0, g('kx'))) * 0.7;
   b.footL.rotation.x = -(g('mx') + Math.max(0, g('nx'))) * 0.7;
+  if (R.syncExternalPose) R.syncExternalPose();
 }
 // ดึงมือไปจับจุดในโลก (สองท่อนแขน) สำหรับถืออาวุธสองมือและน้าวสายธนู
 const _ik = { a: V(), b: V(), c: V(), d: V(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), dn: V(0, -1, 0), q0: new THREE.Quaternion() };
