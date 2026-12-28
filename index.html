@@ -55,7 +55,7 @@
 <script>
 {
   // โหลดไฟล์ทีละตัวตามลำดับ แล้วบอกความคืบหน้าจริง
-  const files = ['three.min.js', ...['util', 'noise', 'pbr', 'rig', 'beasts', 'beasts2', 'hunter', 'data', 'audio', 'fx', 'island', 'sky', 'terrain', 'trees', 'tracks', 'town', 'world', 'post', 'hazards', 'monster', 'player', 'input', 'ui', 'main'].map(f => `${f}.js`)];
+  const files = ['three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js', ...['util', 'noise', 'pbr', 'rig', 'beasts', 'beasts2', 'hunter', 'data', 'audio', 'fx', 'island', 'sky', 'terrain', 'trees', 'tracks', 'town', 'world', 'post', 'hazards', 'monster', 'player', 'input', 'ui', 'main'].map(f => `${f}.js`)];
   const pct = document.getElementById('pct'), load = document.getElementById('load');
   const next = i => {
     pct.textContent = Math.round(i / files.length * 100) + '%';
