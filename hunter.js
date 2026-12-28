@@ -16,7 +16,7 @@ function attachExternalHunter(R) {
   if (!window.THREE || !THREE.GLTFLoader) return;
   if (!_externalHunterGLB) {
     _externalHunterGLB = new Promise((resolve, reject) => {
-      new THREE.GLTFLoader().load('assets/white_mesh_rigged.glb', resolve, undefined, reject);
+      new THREE.GLTFLoader().load('white_mesh_rigged.glb', resolve, undefined, reject);
     });
   }
   _externalHunterGLB.then(gltf => {
