@@ -10,71 +10,53 @@ const HUNTER_LOOK = [
 const SKIN = '#c98a5e', HAIR = '#1b1216';
 
 
-// ── GLB player rig retarget + procedural game animation ──
-let _hunterGLBPromise = null;
-function attachRiggedHunter(R) {
-  if (!window.THREE || !THREE.GLTFLoader) {
-    console.error('GLTFLoader missing; new player model cannot be displayed.');
-    return;
-  }
-  if (!_hunterGLBPromise) {
-    _hunterGLBPromise = new Promise((resolve, reject) => {
-      new THREE.GLTFLoader().load('white_mesh_rigged.glb', resolve, undefined, reject);
+// External GLB player model. The existing game pose system drives this skeleton.
+let _externalHunterGLB = null;
+function attachExternalHunter(R) {
+  if (!window.THREE || !THREE.GLTFLoader) return;
+  if (!_externalHunterGLB) {
+    _externalHunterGLB = new Promise((resolve, reject) => {
+      new THREE.GLTFLoader().load('assets/white_mesh_rigged.glb', resolve, undefined, reject);
     });
   }
-  _hunterGLBPromise.then(gltf => {
+  _externalHunterGLB.then(gltf => {
     const model = gltf.scene;
-    model.name = 'RiggedPlayerModel';
-    model.position.set(0, 1.0, 0);
-    model.scale.setScalar(1);
+    model.name = 'WhiteMeshRiggedPlayer';
+    // GLB is roughly 1.96 units tall; align its feet with the game's ground.
+    model.position.set(0, 0, 0);
+    model.scale.setScalar(0.92);
     model.traverse(o => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
     });
     const bones = {};
     model.traverse(o => { if (o.isBone) bones[o.name] = o; });
-    const required = ['Hips','Spine','Chest','Head','L_Shoulder','L_Elbow','L_Wrist','R_Shoulder','R_Elbow','R_Wrist','L_Hip','L_Knee','L_Ankle','R_Hip','R_Knee','R_Ankle'];
-    const missing = required.filter(n => !bones[n]);
-    if (missing.length) throw new Error('GLB skeleton missing bones: ' + missing.join(', '));
-    R.externalBones = bones;
-    R.externalModel = model;
+    if (!bones.Hips || !bones.Head) throw new Error('GLB skeleton is missing expected humanoid bones');
     R.group.add(model);
-    // Hide the old procedural body only after the GLB has loaded and its skeleton is verified.
-    R.meshes.forEach(m => { m.visible = false; });
+    R.externalModel = model;
+    R.externalBones = bones;
+    const map = {
+      Spine:'torso', Chest:'torso', Neck:'head', Head:'head',
+      L_Shoulder:'armR', L_Elbow:'foreR', L_Wrist:'handR',
+      R_Shoulder:'armL', R_Elbow:'foreL', R_Wrist:'handL',
+      L_Hip:'legR', L_Knee:'shinR', L_Ankle:'footR',
+      R_Hip:'legL', R_Knee:'shinL', R_Ankle:'footL'
+    };
     const rest = {};
-    Object.keys(bones).forEach(n => rest[n] = bones[n].quaternion.clone());
-    const q = new THREE.Quaternion();
-    const apply = (dst, src, weight = 1) => {
-      if (!bones[dst] || !R.b[src]) return;
-      q.copy(rest[dst]).multiply(R.b[src].quaternion);
-      bones[dst].quaternion.copy(rest[dst]).slerp(q, weight);
-    };
+    Object.keys(map).forEach(n => { if (bones[n]) rest[n] = bones[n].quaternion.clone(); });
     R.syncExternalPose = () => {
-      const b = R.b, e = R.externalBones;
-      if (!e) return;
-      // Keep imported hips rest position and apply game locomotion offsets.
-      if (e.Hips) {
-        e.Hips.position.y += (b.hips.position.y - b.hips.userData.rest.y) * 0.0;
-        apply('Hips','hips');
+      if (!R.externalBones) return;
+      for (const [dst, src] of Object.entries(map)) {
+        if (!bones[dst] || !R.b[src]) continue;
+        bones[dst].quaternion.copy(rest[dst]).multiply(R.b[src].quaternion);
       }
-      apply('Spine','torso',0.55); apply('Chest','torso',0.45); apply('Head','head');
-      apply('L_Shoulder','armR'); apply('L_Elbow','foreR'); apply('L_Wrist','handR');
-      apply('R_Shoulder','armL'); apply('R_Elbow','foreL'); apply('R_Wrist','handL');
-      apply('L_Hip','legR'); apply('L_Knee','shinR'); apply('L_Ankle','footR');
-      apply('R_Hip','legL'); apply('R_Knee','shinL'); apply('R_Ankle','footL');
+      if (bones.Hips && R.b.hips) {
+        bones.Hips.position.y += (R.b.hips.position.y - R.b.hips.userData.rest.y) * 0.5;
+      }
     };
+    // The old procedural hunter is hidden only after the replacement is loaded.
+    R.meshes.forEach(m => { m.visible = false; });
     R.syncExternalPose();
-    // Attach weapon meshes to the new hand bones while preserving their world transforms.
-    const attach = (source, targetName) => {
-      const target = bones[targetName];
-      if (!source || !target) return;
-      [...source.children].filter(o => !o.isBone && !o.isSkinnedMesh).forEach(o => target.attach(o));
-    };
-    attach(R.b.handR,'L_Wrist'); attach(R.b.handL,'R_Wrist'); attach(R.b.back,'Chest');
-    console.info('Rigged player model loaded; game pose clips are now driving the GLB skeleton.');
-  }).catch(err => {
-    console.error('Could not load rigged player model:', err);
-    R.meshes.forEach(m => { m.visible = true; });
-  });
+  }).catch(err => console.error('External hunter model failed to load:', err));
 }
 
 function buildHunter(tier, L = HUNTER_LOOK[tier]) {
@@ -159,7 +141,7 @@ function buildHunter(tier, L = HUNTER_LOOK[tier]) {
   }
   R.build({ outline: 0.011, nmap: 2 });
   R.u.uRim.value = 0.45;
-  attachRiggedHunter(R);
+  attachExternalHunter(R);
   return R;
 }
 
