@@ -43,6 +43,7 @@ function attachExternalHunter(R) {
     };
     const rest = {};
     Object.keys(map).forEach(n => { if (bones[n]) rest[n] = bones[n].quaternion.clone(); });
+    const hipsRestY = bones.Hips.position.y;
     R.syncExternalPose = () => {
       if (!R.externalBones) return;
       for (const [dst, src] of Object.entries(map)) {
@@ -50,7 +51,7 @@ function attachExternalHunter(R) {
         bones[dst].quaternion.copy(rest[dst]).multiply(R.b[src].quaternion);
       }
       if (bones.Hips && R.b.hips) {
-        bones.Hips.position.y += (R.b.hips.position.y - R.b.hips.userData.rest.y) * 0.5;
+        bones.Hips.position.y = hipsRestY + (R.b.hips.position.y - R.b.hips.userData.rest.y) * 0.5;
       }
     };
     // The old procedural hunter is hidden only after the replacement is loaded.
